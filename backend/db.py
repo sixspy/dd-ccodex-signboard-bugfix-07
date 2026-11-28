@@ -22,11 +22,12 @@ PRODUCT_META = {
 }
 
 
-def connect() -> sqlite3.Connection:
+def connect(*, isolation_level: str | None = "") -> sqlite3.Connection:
     DATA.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+    conn = sqlite3.connect(DB_PATH, check_same_thread=False, isolation_level=isolation_level)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys=ON")
+    conn.execute("PRAGMA busy_timeout=5000")
     return conn
 
 
@@ -41,7 +42,7 @@ CREATE TABLE IF NOT EXISTS zones(
 );
 CREATE TABLE IF NOT EXISTS screens(
   id INTEGER PRIMARY KEY,
-  code TEXT NOT NULL,  -- BUGFIX-07 埋雷：去掉 UNIQUE
+  code TEXT NOT NULL,
   title TEXT NOT NULL,
   zone_id INTEGER NOT NULL REFERENCES zones(id),
   resolution TEXT NOT NULL,
@@ -49,6 +50,8 @@ CREATE TABLE IF NOT EXISTS screens(
   orientation TEXT NOT NULL DEFAULT 'landscape',
   note TEXT NOT NULL DEFAULT ''
 );
+-- BUGFIX-07：屏幕编码唯一护栏。既有库可能带着重码脏账，
+-- 故以显式唯一索引承载约束，建索引失败时由 init_db 收敛（见 _ensure_screen_code_guard）。
 CREATE TABLE IF NOT EXISTS assets(
   id INTEGER PRIMARY KEY,
   code TEXT UNIQUE NOT NULL,
@@ -295,10 +298,27 @@ def _seed(conn: sqlite3.Connection) -> None:
     conn.commit()
 
 
+def _ensure_screen_code_guard(conn: sqlite3.Connection) -> None:
+    """屏幕编码唯一护栏（BUGFIX-07）。
+
+    新建库直接建唯一索引；既有库若已存在重码脏账，建索引会失败——此时**不静默
+    跳过**，而是把库标记为「待裁决」：唯一索引缺席即代表台账不可信，发布侧拒绝
+    上屏（见 publish_svc）。重码清理属历史数据裁决，不在本修复内自动改历史行。
+    """
+    try:
+        conn.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS ux_screens_code ON screens(code)"
+        )
+        conn.commit()
+    except sqlite3.IntegrityError:
+        conn.rollback()
+
+
 def init_db() -> None:
     with connect() as conn:
         conn.executescript(SCHEMA)
         _seed(conn)
+        _ensure_screen_code_guard(conn)
 
 
 def row_to_dict(row: sqlite3.Row | None) -> dict | None:

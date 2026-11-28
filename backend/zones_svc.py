@@ -18,6 +18,16 @@ def list_zones(authorization: str | None = Header(default=None)):
     current_user(authorization)
     with connect() as conn:
         rows = rows_to_list(conn.execute("SELECT * FROM zones ORDER BY id").fetchall())
+        # 分区↔屏幕联查：分区内屏幕数，以及该分区承载的重码编码（账实不齐的落点）。
+        for r in rows:
+            r["screen_count"] = conn.execute(
+                "SELECT COUNT(*) c FROM screens WHERE zone_id=?", (r["id"],)
+            ).fetchone()["c"]
+            dup = conn.execute(
+                "SELECT code FROM screens WHERE zone_id=? GROUP BY code HAVING COUNT(*) > 1",
+                (r["id"],),
+            ).fetchall()
+            r["dup_screen_codes"] = [d["code"] for d in dup]
     for r in rows:
         r["zone_type_label"] = ZONE_TYPE_LABEL.get(r["zone_type"], r["zone_type"])
         r["risk_label"] = RISK_LEVELS.get(r["risk_level"], str(r["risk_level"]))

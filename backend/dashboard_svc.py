@@ -26,6 +26,9 @@ def dashboard(authorization: str | None = Header(default=None)):
         overrides = conn.execute(
             "SELECT COUNT(*) c FROM overrides WHERE official=1 AND active=1"
         ).fetchone()["c"]
+        dup_codes = conn.execute(
+            "SELECT COUNT(*) c FROM (SELECT code FROM screens GROUP BY code HAVING COUNT(*) > 1)"
+        ).fetchone()["c"]
     return {
         "product": PRODUCT_META["name"],
         "domain": PRODUCT_META["domain"],
@@ -38,4 +41,5 @@ def dashboard(authorization: str | None = Header(default=None)):
         "open_shadows": shadows,
         "panic_events": panics,
         "active_overrides": overrides,
+        "duplicate_screen_codes": dup_codes,
     }

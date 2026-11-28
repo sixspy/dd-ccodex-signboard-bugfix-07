@@ -4,7 +4,7 @@ window.SB_VIEWS["zones-view"] = {
   <div>
     <div class="panel">
       <h2>楼宇分区</h2>
-      <p class="lead">分区约束风险等级与可发布屏幕范围。</p>
+      <p class="lead">分区约束风险等级与可发布屏幕范围；分区内重码屏幕会在此点名，发布侧整笔拒写。</p>
       <div class="row-form">
         <input v-model="form.code" placeholder="编码" />
         <input v-model="form.title" placeholder="标题" />
@@ -22,11 +22,17 @@ window.SB_VIEWS["zones-view"] = {
     </div>
     <div class="panel">
       <table>
-        <thead><tr><th>编码</th><th>标题</th><th>类型</th><th>风险</th><th>楼层</th></tr></thead>
+        <thead><tr><th>编码</th><th>标题</th><th>类型</th><th>风险</th><th>楼层</th><th>屏幕</th></tr></thead>
         <tbody>
-          <tr v-for="z in items" :key="z.id">
+          <tr v-for="z in items" :key="z.id" :class="{ dup: z.dup_screen_codes && z.dup_screen_codes.length }">
             <td>{{ z.code }}</td><td>{{ z.title }}</td><td>{{ z.zone_type_label }}</td>
             <td>{{ z.risk_label }}</td><td>{{ z.floor_label || "—" }}</td>
+            <td>
+              {{ z.screen_count }}
+              <span class="badge bad" v-if="z.dup_screen_codes && z.dup_screen_codes.length">
+                重码 {{ z.dup_screen_codes.join("、") }}
+              </span>
+            </td>
           </tr>
         </tbody>
       </table>

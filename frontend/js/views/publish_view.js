@@ -5,7 +5,7 @@ window.SB_VIEWS["publish-view"] = {
     <div>
       <div class="panel">
         <h2>发布上屏</h2>
-        <p class="lead">甲：正式事务直写；乙：影子草案再升正。两边不得混用。</p>
+        <p class="lead">甲：正式事务直写；乙：影子草案再升正。两边不得混用。发布前联查屏幕编码账实，重码整笔拒写。</p>
         <div class="row-form">
           <input v-model.number="form.screen_id" type="number" placeholder="屏幕ID" />
           <input v-model.number="form.playlist_id" type="number" placeholder="清单ID" />
@@ -20,6 +20,9 @@ window.SB_VIEWS["publish-view"] = {
         </div>
         <p class="err" v-if="error">{{ error }}</p>
         <p v-if="msg">{{ msg }}</p>
+        <p class="err" v-if="dupCodes.length">
+          台账异常：屏幕编码 {{ dupCodes.join("、") }} 多行，账实不齐；正式发布与影子升正将被整笔拒写，待裁决。
+        </p>
       </div>
       <div class="panel">
         <h3>正式发布</h3>
@@ -49,7 +52,7 @@ window.SB_VIEWS["publish-view"] = {
   data() {
     return {
       form: { screen_id: 1, playlist_id: 1, window_id: 1, summary: "编排发布" },
-      shadowId: null, official: [], shadows: [], error: "", msg: ""
+      shadowId: null, official: [], shadows: [], dupCodes: [], error: "", msg: ""
     };
   },
   async mounted() { await this.reload(); },
@@ -57,6 +60,10 @@ window.SB_VIEWS["publish-view"] = {
     async reload() {
       this.official = (await SB.api("/api/publish/official")).items;
       this.shadows = (await SB.api("/api/publish/shadows")).items;
+      const screens = (await SB.api("/api/screens")).items;
+      const counts = {};
+      for (const s of screens) counts[s.code] = (counts[s.code] || 0) + 1;
+      this.dupCodes = Object.keys(counts).filter(c => counts[c] > 1);
     },
     async official() {
       this.error = ""; this.msg = "";

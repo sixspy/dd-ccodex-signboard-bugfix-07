@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 import time
 from fastapi import APIRouter, Header
 
@@ -20,13 +21,37 @@ def write_audit(actor: str, action: str, payload: dict) -> None:
         conn.commit()
 
 
-def write_history(entity_kind: str, entity_id: int, action: str, detail: str, actor: str) -> None:
-    with connect() as conn:
+def write_history(
+    entity_kind: str,
+    entity_id: int,
+    action: str,
+    detail: str,
+    actor: str,
+    conn: sqlite3.Connection | None = None,
+) -> None:
+    _insert_history(conn or connect(), entity_kind, entity_id, action, detail, actor, close=conn is None)
+
+
+def _insert_history(
+    conn: sqlite3.Connection,
+    entity_kind: str,
+    entity_id: int,
+    action: str,
+    detail: str,
+    actor: str,
+    *,
+    close: bool,
+) -> None:
+    try:
         conn.execute(
-            "INSERT INTO change_history(entity_kind,entity_id,action,detail,actor,created_at) VALUES(?,?,?,?,?,?)",
+            "INSERT INTO change_history(entity_kind,entity_id,action,detail,actor,created_at) "
+            "VALUES(?,?,?,?,?,?)",
             (entity_kind, entity_id, action, detail, actor, time.time()),
         )
         conn.commit()
+    finally:
+        if close:
+            conn.close()
 
 
 @router.get("/recent")
